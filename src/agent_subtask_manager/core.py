@@ -16,8 +16,11 @@ Example::
     mgr.update_status("search", TaskStatus.DONE)
     mgr.update_status("scrape", TaskStatus.DONE)
 
-    print(mgr.is_complete("plan"))        # True  (all children done)
-    print(mgr.completion_ratio())         # 0.5   (2 of 4 tasks done)
+    print(mgr.is_complete("plan"))        # False (plan itself still pending)
+    mgr.update_status("plan", TaskStatus.DONE)
+    print(mgr.is_complete("plan"))        # True  (plan and all children done)
+
+    print(mgr.completion_ratio())         # 0.75  (3 of 4 tasks done)
     print(mgr.completion_ratio("plan"))   # 1.0   (plan subtree all done)
 """
 
@@ -123,8 +126,10 @@ class SubtaskManager:
         mgr.add("root", "Root task")
         mgr.add("child-a", "Child A", parent_id="root")
         mgr.add("child-b", "Child B", parent_id="root")
+        mgr.update_status("root", TaskStatus.DONE)
         mgr.update_status("child-a", TaskStatus.DONE)
-        print(mgr.completion_ratio("root"))  # 0.5
+        # subtree = root + child-a + child-b; 2 of 3 done
+        print(mgr.completion_ratio("root"))  # 0.6666666666666666
     """
 
     def __init__(self) -> None:

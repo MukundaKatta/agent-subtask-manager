@@ -435,3 +435,71 @@ def test_repr():
     mgr.add("t1", "T")
     assert "SubtaskManager" in repr(mgr)
     assert "1" in repr(mgr)
+
+
+def test_from_dict_unknown_parent_reset_to_root():
+    # A task referencing a parent that never appears is demoted to a root task
+    # instead of producing a dangling reference.
+    data = {
+        "tasks": [
+            {"task_id": "orphan", "name": "Orphan", "parent_id": "ghost"},
+        ]
+    }
+    mgr = SubtaskManager.from_dict(data)
+    assert mgr.get("orphan").parent_id is None  # type: ignore[union-attr]
+    assert [t.task_id for t in mgr.root_tasks()] == ["orphan"]
+
+
+def test_from_dict_forward_parent_reference_reset_to_root():
+    # Child listed before its parent: parent isn't known yet, so child becomes
+    # a root (no cycles, no dangling references).
+    data = {
+        "tasks": [
+            {"task_id": "child", "name": "Child", "parent_id": "parent"},
+            {"task_id": "parent", "name": "Parent"},
+        ]
+    }
+    mgr = SubtaskManager.from_dict(data)
+    assert mgr.get("child").parent_id is None  # type: ignore[union-attr]
+    assert mgr.get("parent").parent_id is None  # type: ignore[union-attr]
+
+
+def test_from_dict_preserves_order():
+    data = {
+        "tasks": [
+            {"task_id": "b", "name": "B"},
+            {"task_id": "a", "name": "A"},
+            {"task_id": "c", "name": "C"},
+        ]
+    }
+    mgr = SubtaskManager.from_dict(data)
+    assert [t.task_id for t in mgr.all_tasks()] == ["b", "a", "c"]
+
+
+def test_completion_ratio_unknown_raises():
+    mgr = SubtaskManager()
+    with pytest.raises(TaskNotFoundError):
+        mgr.completion_ratio("nope")
+
+
+def test_is_complete_unknown_raises():
+    mgr = SubtaskManager()
+    with pytest.raises(TaskNotFoundError):
+        mgr.is_complete("nope")
+
+
+def test_status_tasks_unknown_parent_raises():
+    mgr = SubtaskManager()
+    with pytest.raises(TaskNotFoundError):
+        mgr.pending_tasks("nope")
+    with pytest.raises(TaskNotFoundError):
+        mgr.failed_tasks("nope")
+    with pytest.raises(TaskNotFoundError):
+        mgr.running_tasks("nope")
+
+
+def test_contains_non_string_returns_false():
+    mgr = SubtaskManager()
+    mgr.add("t1", "T")
+    assert 123 not in mgr
+    assert None not in mgr
